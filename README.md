@@ -6,8 +6,8 @@ A modern, feature-rich Android music player built with Java and Android Jetpack 
 ![Java](https://img.shields.io/badge/Java-8+-blue.svg)
 ![Room](https://img.shields.io/badge/Room-Database-purple.svg)
 ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
-[![Release](https://img.shields.io/github/v/release/youssefkhaledw/Meusic_App)](https://github.com/youssefkhaledw/Meusic_App/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/youssefkhaledw/Meusic_App/total.svg)](https://github.com/youssefkhaledw/Meusic_App/releases)
+[![Release](https://img.shields.io/github/v/release/joe-khm/Meusic_App)](https://github.com/joe-khm/Meusic_App/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/joe-khm/Meusic_App/total.svg)](https://github.com/joe-khm/Meusic_App/releases)
 
 ## ✨ Features
 
@@ -48,7 +48,7 @@ A modern, feature-rich Android music player built with Java and Android Jetpack 
 ### From Source
 1. Clone the repository:
    ```bash
-   git clone https://github.com/youssefkhaledw/Meusic_App
+   git clone https://github.com/joe-khm/Meusic_App
    cd Meusic_App
 
 2. Open in Android Studio:
@@ -121,14 +121,14 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 This project is licensed under the MIT License - see the LICENSE file for details.
 
 ## 👤 Author
-Youssef Khaled - [youssefkhaledw](https://github.com/youssefkhaledw)
+Youssef Khaled - [joe-khm](https://github.com/joe-khm)
 
 ---
 
 ##  Download
 
 ### Latest Release (v1.2.0)
-[![Download APK](https://img.shields.io/badge/Download-APK-brightgreen.svg?style=for-the-badge&logo=android)](https://github.com/youssefkhaledw/Meusic_App/releases/latest/download/Meusic.v1.2.0.apk)
+[![Download APK](https://img.shields.io/badge/Download-APK-brightgreen.svg?style=for-the-badge&logo=android)](https://github.com/joe-khm/Meusic_App/releases/latest/download/Meusic.v1.2.0.apk)
 
 ### Installation Instructions
 1. Download the APK file
