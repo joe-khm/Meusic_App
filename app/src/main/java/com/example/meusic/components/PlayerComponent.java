@@ -27,7 +27,8 @@ import com.example.meusic.models.Song;
 
 import jp.wasabeef.blurry.Blurry;
 
-public class PlayerComponent implements PlayerManager.PlayerStateListener , PlayerManager.OnPlaybackModeChangedListener, ThemeManager.PrimaryColorListener {
+public class PlayerComponent implements PlayerManager.PlayerStateListener, PlayerManager.OnPlaybackModeChangedListener,
+        ThemeManager.PrimaryColorListener {
     private MotionLayout motionLayout;
     private PlayerManager playerManager;
 
@@ -38,6 +39,15 @@ public class PlayerComponent implements PlayerManager.PlayerStateListener , Play
     private float startProgress = 0f;
     private long currentSongId = -1;
 
+    private LiveData<Integer> favStatus;
+    private final ExecutorService artExecutor = Executors.newSingleThreadExecutor();
+
+    /**
+     * Updates playback mode icon
+     * 
+     * @param mode - is a PlayerManager.PlaybackMode, could be (SHUFFLE,
+     *             REPEAT_NONE, REPEAT_ALL, REPEAT_ONE).
+     */
     @Override
     public void onPlaybackModeChanged(PlayerManager.PlaybackMode mode) {
         updateModeIcon(mode);
@@ -51,12 +61,7 @@ public class PlayerComponent implements PlayerManager.PlayerStateListener , Play
         setupListeners();
         this.playerManager.addListener(this);
 
-        PlayerManager.getInstance().addModeListener(new PlayerManager.OnPlaybackModeChangedListener() {
-            @Override
-            public void onPlaybackModeChanged(PlayerManager.PlaybackMode mode) {
-                updateModeIcon(mode);
-            }
-        });
+        PlayerManager.getInstance().addModeListener(this);
         // Set the initial icon when the component is created
         updateModeIcon(PlayerManager.getInstance().getPlaybackMode());
 
@@ -64,6 +69,9 @@ public class PlayerComponent implements PlayerManager.PlayerStateListener , Play
         onPlaybackStateChanged(this.playerManager.isPlaying());
     }
 
+    /**
+     * Initiates all screen component of passed moitionlayout.
+     */
     private void initViews() {
         mainContainer = motionLayout.findViewById(R.id.main_container);
         titleText = motionLayout.findViewById(R.id.song_title);
@@ -82,10 +90,20 @@ public class PlayerComponent implements PlayerManager.PlayerStateListener , Play
 
     }
 
+    /**
+     * Setups:
+     * <p>
+     * - Click listeners to all buttons.
+     * - Touch listener to do the animation.
+     * - SeekBar Change listenser.
+     */
     private void setupListeners() {
-        if (playBtn != null) playBtn.setOnClickListener(v -> playerManager.playPause());
-        if (prevBtn != null) prevBtn.setOnClickListener(v -> playerManager.prev());
-        if (nextBtn != null) nextBtn.setOnClickListener(v -> playerManager.next());
+        if (playBtn != null)
+            playBtn.setOnClickListener(v -> playerManager.playPause());
+        if (prevBtn != null)
+            prevBtn.setOnClickListener(v -> playerManager.prev());
+        if (nextBtn != null)
+            nextBtn.setOnClickListener(v -> playerManager.next());
 
         if (downBtn != null) {
             downBtn.setOnClickListener(v -> motionLayout.transitionToStart());
@@ -137,7 +155,8 @@ public class PlayerComponent implements PlayerManager.PlayerStateListener , Play
                             return true; // Consume event to receive MOVE and UP
 
                         case MotionEvent.ACTION_MOVE:
-                            if (velocityTracker != null) velocityTracker.addMovement(event);
+                            if (velocityTracker != null)
+                                velocityTracker.addMovement(event);
 
                             float dy = event.getRawY() - startY;
 
@@ -170,7 +189,7 @@ public class PlayerComponent implements PlayerManager.PlayerStateListener , Play
                                     if (yVelocity > flingThreshold) {
                                         motionLayout.transitionToStart(); // Fast swipe DOWN
                                     } else if (yVelocity < -flingThreshold) {
-                                        motionLayout.transitionToEnd();   // Fast swipe UP
+                                        motionLayout.transitionToEnd(); // Fast swipe UP
                                     } else {
                                         // ==========================================
                                         // 2. SLOW RELEASE: 50% THRESHOLD LOGIC
@@ -194,7 +213,7 @@ public class PlayerComponent implements PlayerManager.PlayerStateListener , Play
 
                                     // Optional: Tap to collapse if currently expanded
                                     // else {
-                                    //     motionLayout.transitionToStart();
+                                    // motionLayout.transitionToStart();
                                     // }
                                 }
                                 return true;
@@ -207,11 +226,18 @@ public class PlayerComponent implements PlayerManager.PlayerStateListener , Play
         }
         if (seekBar != null) {
             seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                    if (fromUser && currentTime != null) currentTime.setText(formatTime(progress));
+                @Override
+                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    if (fromUser && currentTime != null)
+                        currentTime.setText(formatTime(progress));
                 }
-                @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-                @Override public void onStopTrackingTouch(SeekBar seekBar) {
+
+                @Override
+                public void onStartTrackingTouch(SeekBar seekBar) {
+                }
+
+                @Override
+                public void onStopTrackingTouch(SeekBar seekBar) {
                     playerManager.seekTo(seekBar.getProgress());
                 }
             });
@@ -227,17 +253,32 @@ public class PlayerComponent implements PlayerManager.PlayerStateListener , Play
     }
 
     // --- PlayerStateListener Implementations ---
+    /**
+     * Updates song displayed informations (title, artist, album art, and favourite
+     * state)
+     * 
+     * @param song the song after changing
+     */
     @Override
     public void onSongChanged(Song song) {
-        if (song == null) return;
-        if (titleText != null) titleText.setText(song.getTitle());
-        if (artistText != null) artistText.setText(song.getArtist());
-        if (artView != null) artView.setImageResource(R.drawable.ic_music);
+        if (song == null)
+            return;
+        if (titleText != null)
+            titleText.setText(song.getTitle());
+        if (artistText != null)
+            artistText.setText(song.getArtist());
+        if (artView != null)
+            artView.setImageResource(R.drawable.ic_music);
 
         updateFavoriteState(song);
         loadAlbumArt(song);
     }
 
+    /**
+     * Updates play button icon
+     * 
+     * @param isPlaying : boolean status
+     */
     @Override
     public void onPlaybackStateChanged(boolean isPlaying) {
         if (playBtn != null) {
@@ -245,13 +286,21 @@ public class PlayerComponent implements PlayerManager.PlayerStateListener , Play
         }
     }
 
+    /**
+     * Updates progess numbers
+     * 
+     * @param currentMs - current time in Milli-Seconds
+     * @param totalMs   - total time in Milli-Seconds
+     */
     @Override
     public void onProgressChanged(int currentMs, int totalMs) {
         if (seekBar != null) {
             seekBar.setMax(totalMs);
             seekBar.setProgress(currentMs);
-            if (currentTime != null) currentTime.setText(formatTime(currentMs));
-            if (totalTime != null) totalTime.setText(formatTime(totalMs));
+            if (currentTime != null)
+                currentTime.setText(formatTime(currentMs));
+            if (totalTime != null)
+                totalTime.setText(formatTime(totalMs));
         }
     }
 
@@ -261,37 +310,50 @@ public class PlayerComponent implements PlayerManager.PlayerStateListener , Play
         return String.format("%02d:%02d", minutes, seconds);
     }
 
+    /**
+     * Loads song Uri then, get embedded album art from it as byte then, decodes it
+     * to bitmap to pass it to UI
+     * 
+     * @param song
+     */
     private void loadAlbumArt(Song song) {
-        new Thread(() -> {
+        final long requestedId = song.getId();
+        final Context appCtx = motionLayout.getContext().getApplicationContext();
+
+        artExecutor.execute(() -> {
             MediaMetadataRetriever retriever = new MediaMetadataRetriever();
             try {
-                Uri trackUri = android.content.ContentUris.withAppendedId(
-                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, song.getId());
-                retriever.setDataSource(motionLayout.getContext(), trackUri);
+                Uri trackUri = ContentUris.withAppendedId(
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, requestedId);
+                retriever.setDataSource(appCtx, trackUri);
                 byte[] art = retriever.getEmbeddedPicture();
-                if (art != null) {
-                    Bitmap bitmap = BitmapFactory.decodeByteArray(art, 0, art.length);
-                    if (bitmap != null) {
-                        motionLayout.post(() -> {
-                            if (artView != null) artView.setImageBitmap(bitmap);
-                            if (bgArtView != null) {
-                                Blurry.with(motionLayout.getContext())
-                                        .radius(20)
-                                        .sampling(4)
-                                        .from(bitmap)
-                                        .into(bgArtView);
-                            }
-                        });
-                    }
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
-            } finally {
-                try { retriever.release(); } catch (Exception ignored) {}
-            }
-        }).start();
-    }
+                if (art == null)
+                    return;
 
+                Bitmap bitmap = BitmapFactory.decodeByteArray(art, 0, art.length);
+                if (bitmap == null)
+                    return;
+
+                motionLayout.post(() -> {
+                    if (requestedId != currentSongId)
+                        return; // stale, drop it
+                    if (artView != null)
+                        artView.setImageBitmap(bitmap);
+                    if (bgArtView != null) {
+                        Blurry.with(motionLayout.getContext())
+                                .radius(20).sampling(4).from(bitmap).into(bgArtView);
+                    }
+                });
+            } catch (Exception e) {
+                Log.w("Meusic", "album art failed for " + requestedId, e);
+            } finally {
+                try {
+                    retriever.release();
+                } catch (Exception ignored) {
+                }
+            }
+        });
+    }
 
     // 3. Add this method to update the icon based on the current song
     public void updateFavoriteState(Song song) {
@@ -304,24 +366,29 @@ public class PlayerComponent implements PlayerManager.PlayerStateListener , Play
     // 4. Helper method to check DB and set the correct icon
     private void updateFavoriteIcon(long songId) {
         // We use the async method to check the database safely
-        // Note: You might need to add an 'isFavoriteAsync' method to FavoriteManager similar to getFavouritesCountAsync
-        // OR, simpler: use the LiveData observer since motionLayout.getContext() is usually the Activity.
+        // Note: You might need to add an 'isFavoriteAsync' method to FavoriteManager
+        // similar to getFavouritesCountAsync
+        // OR, simpler: use the LiveData observer since motionLayout.getContext() is
+        // usually the Activity.
 
-        FavoriteManager.getInstance(motionLayout.getContext())
-                .getFavoriteStatus(songId)
-                .observe((androidx.lifecycle.LifecycleOwner) motionLayout.getContext(), status -> {
-                    if (status != null && status == 1) {
-                        favBtn.setImageResource(R.drawable.ic_favorite); // Filled heart/star
-                        favBtn.setTag("fav");
-                    } else {
-                        favBtn.setImageResource(R.drawable.ic_favorite_border); // Empty heart/star
-                        favBtn.setTag("not_fav");
-                    }
-                });
+        LifecycleOwner owner = (LifecycleOwner) motionLayout.getContext();
+        if (favStatus != null)
+            favStatus.removeObservers(owner);
+
+        favStatus = FavoriteManager.getInstance(motionLayout.getContext()).getFavoriteStatus(songId);
+
+        favStatus.observe((androidx.lifecycle.LifecycleOwner) motionLayout.getContext(), status -> {
+            if (favBtn == null)
+                return;
+            boolean fav = status != null && status == 1;
+            favBtn.setImageResource(fav ? R.drawable.ic_favorite : R.drawable.ic_favorite_border);
+            favBtn.setTag(fav ? "fav" : "not_fav");
+        });
     }
 
     private void updateModeIcon(PlayerManager.PlaybackMode mode) {
-        if (playbackModeBtn == null) return;
+        if (playbackModeBtn == null)
+            return;
 
         switch (mode) {
             case SHUFFLE:
@@ -337,17 +404,27 @@ public class PlayerComponent implements PlayerManager.PlayerStateListener , Play
                 playbackModeBtn.setAlpha(1.0f);
                 break;
             case REPEAT_ONE:
-                playbackModeBtn.setImageResource(R.drawable.ic_repeat_one); // Replace with repeat one icon (usually has a "1" in it)
+                playbackModeBtn.setImageResource(R.drawable.ic_repeat_one); // Replace with repeat one icon (usually has
+                                                                            // a "1" in it)
                 playbackModeBtn.setAlpha(1.0f);
                 break;
         }
     }
+
     private float clamp(float value, float min, float max) {
         return Math.max(min, Math.min(max, value));
     }
+
     public void detach() {
         playerManager.removeListener(this);
         PlayerManager.getInstance().removeModeListener(this);
         ThemeManager.getInstance(motionLayout.getContext()).removePrimaryColorListener(this);
+
+        playerManager.removeListener(this);
+        PlayerManager.getInstance().removeModeListener(this);
+        ThemeManager.getInstance(motionLayout.getContext()).removePrimaryColorListener(this);
+        if (favStatus != null)
+            favStatus.removeObservers((LifecycleOwner) motionLayout.getContext());
+        artExecutor.shutdownNow();
     }
 }
