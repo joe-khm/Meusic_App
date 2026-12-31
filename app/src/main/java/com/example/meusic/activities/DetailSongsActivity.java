@@ -3,6 +3,7 @@ package com.example.meusic.activities;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.MenuItem;
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
@@ -45,7 +46,8 @@ public class DetailSongsActivity extends AppCompatActivity {
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
 
         // 3. Make the status bar icons WHITE (since your app has a dark background)
-        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(),
+                getWindow().getDecorView());
         if (insetsController != null) {
             insetsController.setAppearanceLightStatusBars(false);
             insetsController.setAppearanceLightNavigationBars(false);
@@ -61,6 +63,19 @@ public class DetailSongsActivity extends AppCompatActivity {
         setupRecyclerView();
 
         filterAndLoadSongs(type, name);
+
+        getOnBackPressedDispatcher().addCallback(this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        if (motionLayout.getProgress() > 0.0) {
+                            motionLayout.transitionToStart();
+                        } else {
+                            setEnabled(false);
+                            getOnBackPressedDispatcher().onBackPressed();
+                        }
+                    }
+                });
     }
 
     private void setupToolbar(String titleName) {
@@ -87,9 +102,8 @@ public class DetailSongsActivity extends AppCompatActivity {
 
     private void filterAndLoadSongs(String type, String name) {
         List<Song> allSongs = MusicLibrary.getInstance().getSongs();
-        if (allSongs == null) return;
-
-
+        if (allSongs == null)
+            return;
 
         filteredSongs.clear();
         for (Song song : allSongs) {
@@ -108,9 +122,12 @@ public class DetailSongsActivity extends AppCompatActivity {
                 int track2 = s2.getTrackNumber();
 
                 // Handle songs with missing/unknown track numbers (usually 0)
-                if (track1 == 0 && track2 == 0) return 0;
-                if (track1 == 0) return 1;  // Put missing tracks at the end
-                if (track2 == 0) return -1; // Put missing tracks at the end
+                if (track1 == 0 && track2 == 0)
+                    return 0;
+                if (track1 == 0)
+                    return 1; // Put missing tracks at the end
+                if (track2 == 0)
+                    return -1; // Put missing tracks at the end
 
                 return Integer.compare(track1, track2);
             });
@@ -120,24 +137,25 @@ public class DetailSongsActivity extends AppCompatActivity {
         adapter = new SongAdapter(filteredSongs, (song, position) -> {
             // Play the song using the filtered list as the queue
             PlayerManager.getInstance().playSong(song, filteredSongs);
-//            motionLayout.transitionToEnd(); // Expand player
+            // motionLayout.transitionToEnd(); // Expand player
         });
         recyclerView.setAdapter(adapter);
     }
 
-    @Override
-    public void onBackPressed() {
-        if (motionLayout.getProgress() > 0.0) {
-            motionLayout.transitionToStart();
-        } else {
-            super.onBackPressed();
-        }
-    }
+    // @Override
+    // public void onBackPressed() {
+    // if (motionLayout.getProgress() > 0.0) {
+    // motionLayout.transitionToStart();
+    // } else {
+    // super.onBackPressed();
+    // }
+    // }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (playerComponent != null) playerComponent.detach();
+        if (playerComponent != null)
+            playerComponent.detach();
     }
 
     @Override

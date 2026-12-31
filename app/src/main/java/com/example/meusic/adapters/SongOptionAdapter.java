@@ -14,21 +14,21 @@ import com.example.meusic.models.SongOptionItem;
 
 import java.util.List;
 
-public class SongOptionAdapter extends RecyclerView.Adapter<SongOptionAdapter.SongOptionItemViewHolder>{
-
+public class SongOptionAdapter extends RecyclerView.Adapter<SongOptionAdapter.SongOptionItemViewHolder> {
 
     private List<SongOptionItem> songOptions;
 
     public interface OnSongOptionItemClickListener {
         void onSongOptionClick(SongOptionItem item, int position);
     }
-    private final SongOptionAdapter.OnSongOptionItemClickListener listener;
 
+    private final SongOptionAdapter.OnSongOptionItemClickListener listener;
 
     public SongOptionAdapter(List<SongOptionItem> songOptions, OnSongOptionItemClickListener listener) {
         this.songOptions = songOptions;
         this.listener = listener;
     }
+
     @NonNull
     @Override
     public SongOptionItemViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -38,7 +38,8 @@ public class SongOptionAdapter extends RecyclerView.Adapter<SongOptionAdapter.So
 
     @Override
     public void onBindViewHolder(@NonNull SongOptionItemViewHolder holder, int position) {
-        SongOptionItem item = songOptions.get(position);
+        int currentPosition = holder.getBindingAdapterPosition();
+        SongOptionItem item = songOptions.get(currentPosition);
         holder.icon.setImageResource(item.getIconResId());
         holder.title.setText(item.getTitle());
 
@@ -46,15 +47,18 @@ public class SongOptionAdapter extends RecyclerView.Adapter<SongOptionAdapter.So
             @Override
             public void onClick(View v) {
                 if (listener != null) {
+                    if (currentPosition == RecyclerView.NO_POSITION) {
+                        return;
+                    }
                     int pos = holder.getAdapterPosition();
                     if (pos != RecyclerView.NO_POSITION) {
-                        listener.onSongOptionClick(item, position);
+                        listener.onSongOptionClick(item, currentPosition);
                     }
                 }
             }
         });
 
-        if (position == songOptions.size() - 1) {
+        if (currentPosition == songOptions.size() - 1) {
             holder.divider.setVisibility(View.GONE);
         }
 
@@ -69,6 +73,7 @@ public class SongOptionAdapter extends RecyclerView.Adapter<SongOptionAdapter.So
         private ImageView icon;
         private TextView title;
         private View divider;
+
         public SongOptionItemViewHolder(@NonNull View itemView) {
             super(itemView);
             this.icon = itemView.findViewById(R.id.option_icon);

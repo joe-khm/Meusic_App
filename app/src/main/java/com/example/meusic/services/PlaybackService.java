@@ -10,12 +10,14 @@ import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.IBinder;
 import android.view.KeyEvent;
-import android.widget.RemoteViews;
 
 import androidx.annotation.Nullable;
+import androidx.annotation.OptIn;
 import androidx.core.app.NotificationCompat;
+import androidx.media3.common.util.UnstableApi;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
+import androidx.media3.session.MediaStyleNotificationHelper;
 
 import com.example.meusic.R;
 import com.example.meusic.activities.AllSongsActivity;
@@ -24,6 +26,7 @@ import com.example.meusic.managers.MusicLibrary;
 import com.example.meusic.managers.PlayerManager;
 import com.example.meusic.models.Song;
 
+@OptIn(markerClass = UnstableApi.class)
 public class PlaybackService extends MediaSessionService {
 
     public static final String CHANNEL_ID = "MusicPlaybackChannel";
@@ -41,6 +44,8 @@ public class PlaybackService extends MediaSessionService {
     public void onCreate() {
         super.onCreate();
 
+        createNotificationChannel();
+
         playerManager = PlayerManager.getInstance();
         playerManager.init(getApplicationContext());
 
@@ -57,10 +62,12 @@ public class PlaybackService extends MediaSessionService {
                         if (keyEvent != null && keyEvent.getAction() == KeyEvent.ACTION_DOWN) {
                             switch (keyEvent.getKeyCode()) {
                                 case KeyEvent.KEYCODE_MEDIA_PLAY:
-                                    if (!playerManager.isPlaying()) playerManager.playPause();
+                                    if (!playerManager.isPlaying())
+                                        playerManager.playPause();
                                     return true;
                                 case KeyEvent.KEYCODE_MEDIA_PAUSE:
-                                    if (playerManager.isPlaying()) playerManager.playPause();
+                                    if (playerManager.isPlaying())
+                                        playerManager.playPause();
                                     return true;
                                 case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
                                 case KeyEvent.KEYCODE_HEADSETHOOK:
@@ -80,7 +87,6 @@ public class PlaybackService extends MediaSessionService {
                 .build();
 
         playerManager.setMediaSession(mediaSession);
-        createNotificationChannel();
     }
 
     @Override
@@ -90,12 +96,23 @@ public class PlaybackService extends MediaSessionService {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null) handleIntent(intent);
+        super.onStartCommand(intent, flags, startId);
+        if (intent != null)
+            handleIntent(intent);
 
-        Notification notification = buildCustomNotification();
-        startForeground(NOTIFICATION_ID, notification);
+        startForeground(NOTIFICATION_ID, buildNotification());
 
         return Service.START_STICKY;
+    }
+
+    // Stops Media3 from posting its own notification over ours.
+    @Override
+    public void onUpdateNotification(MediaSession session, boolean startInForegroundRequired) {
+        if (startInForegroundRequired) {
+            startForeground(NOTIFICATION_ID, buildNotification());
+        } else {
+            updateNotification();
+        }
     }
 
     @Override
@@ -106,8 +123,7 @@ public class PlaybackService extends MediaSessionService {
                 playerManager.getPlaybackMode(),
                 playerManager.getCurrentIndex(),
                 playerManager.getQueue(),
-                MusicLibrary.getInstance().getCurrentSortIndex()
-        );
+                MusicLibrary.getInstance().getCurrentSortIndex());
 
         playerManager.releasePlayer();
         stopForeground(STOP_FOREGROUND_REMOVE);
@@ -116,7 +132,8 @@ public class PlaybackService extends MediaSessionService {
 
     private void handleIntent(Intent intent) {
         String action = intent.getAction();
-        if (action == null) return;
+        if (action == null)
+            return;
 
         switch (action) {
             case ACTION_PLAY_PAUSE:
@@ -128,82 +145,50 @@ public class PlaybackService extends MediaSessionService {
             case ACTION_PREV:
                 playerManager.prev();
                 break;
-            case ACTION_UPDATE_UI:
-                break;
         }
-
-        updateNotification();
     }
 
     public void updateNotification() {
-        Notification notification = buildCustomNotification();
-        NotificationManager manager =
-                (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (manager != null) manager.notify(NOTIFICATION_ID, notification);
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager != null)
+            manager.notify(NOTIFICATION_ID, buildNotification());
     }
 
-    private Notification buildCustomNotification() {
+    private Notification buildNotification() {
         Song currentSong = playerManager.getCurrentSong();
         boolean isPlaying = playerManager.isPlaying();
         Bitmap albumArt = playerManager.getCurrentAlbumArt();
 
-        RemoteViews remoteViews =
-                new RemoteViews(getPackageName(), R.layout.notification_player);
-        RemoteViews smallRemoteViews =
-                new RemoteViews(getPackageName(), R.layout.small_notification_player);
-
-        if (currentSong != null) {
-            remoteViews.setTextViewText(
-                    R.id.notif_song_title, currentSong.getTitle());
-            remoteViews.setTextViewText(
-                    R.id.notif_song_artist, currentSong.getArtist());
-            smallRemoteViews.setTextViewText(
-                    R.id.notif_song_title, currentSong.getTitle());
-        }
-
-        if (albumArt != null) {
-            remoteViews.setImageViewBitmap(R.id.notif_album_art, albumArt);
-        } else {
-            remoteViews.setImageViewResource(
-                    R.id.notif_album_art, R.drawable.ic_music);
-        }
-
-        int playPauseIcon =
-                isPlaying ? R.drawable.ic_pause : R.drawable.ic_play_arrow;
-
-        remoteViews.setImageViewResource(
-                R.id.notif_play_pause_btn, playPauseIcon);
-        smallRemoteViews.setImageViewResource(
-                R.id.notif_play_pause_btn, playPauseIcon);
-
-        Intent openAppIntent = new Intent(this, AllSongsActivity.class);
         PendingIntent openAppPending = PendingIntent.getActivity(
-                this, 0, openAppIntent,
+                this, 0, new Intent(this, AllSongsActivity.class),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
-        PendingIntent playPausePending = createPendingIntent(ACTION_PLAY_PAUSE);
-        PendingIntent nextPending = createPendingIntent(ACTION_NEXT);
-        PendingIntent prevPending = createPendingIntent(ACTION_PREV);
-
-        remoteViews.setOnClickPendingIntent(
-                R.id.notif_play_pause_btn, playPausePending);
-        remoteViews.setOnClickPendingIntent(R.id.notif_next_btn, nextPending);
-        remoteViews.setOnClickPendingIntent(R.id.notif_prev_btn, prevPending);
-
-        smallRemoteViews.setOnClickPendingIntent(
-                R.id.notif_play_pause_btn, playPausePending);
-        smallRemoteViews.setOnClickPendingIntent(
-                R.id.notif_next_btn, nextPending);
-        smallRemoteViews.setOnClickPendingIntent(
-                R.id.notif_prev_btn, prevPending);
-
-        return new NotificationCompat.Builder(this, CHANNEL_ID)
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_music)
                 .setContentIntent(openAppPending)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
                 .setOngoing(isPlaying)
-                .setCustomContentView(smallRemoteViews)
-                .setCustomBigContentView(remoteViews)
-                .build();
+                .addAction(R.drawable.ic_skip_previous, "Previous",
+                        createPendingIntent(ACTION_PREV))
+                .addAction(isPlaying ? R.drawable.ic_pause : R.drawable.ic_play_arrow,
+                        isPlaying ? "Pause" : "Play",
+                        createPendingIntent(ACTION_PLAY_PAUSE))
+                .addAction(R.drawable.ic_skip_next, "Next",
+                        createPendingIntent(ACTION_NEXT))
+                .setStyle(new MediaStyleNotificationHelper.MediaStyle(mediaSession)
+                        .setShowActionsInCompactView(0, 1, 2));
+
+        if (currentSong != null) {
+            builder.setContentTitle(currentSong.getTitle())
+                    .setContentText(currentSong.getArtist());
+        }
+
+        if (albumArt != null)
+            builder.setLargeIcon(albumArt);
+
+        return builder.build();
     }
 
     private PendingIntent createPendingIntent(String action) {
@@ -214,8 +199,7 @@ public class PlaybackService extends MediaSessionService {
                 this,
                 action.hashCode(),
                 intent,
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
-        );
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     private void createNotificationChannel() {
@@ -223,13 +207,12 @@ public class PlaybackService extends MediaSessionService {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
                     "Music Playback",
-                    NotificationManager.IMPORTANCE_LOW
-            );
+                    NotificationManager.IMPORTANCE_LOW);
 
-            NotificationManager manager =
-                    getSystemService(NotificationManager.class);
+            NotificationManager manager = getSystemService(NotificationManager.class);
 
-            if (manager != null) manager.createNotificationChannel(channel);
+            if (manager != null)
+                manager.createNotificationChannel(channel);
         }
     }
 

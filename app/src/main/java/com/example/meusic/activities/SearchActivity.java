@@ -11,7 +11,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.Toast;
-
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.constraintlayout.motion.widget.MotionLayout;
@@ -52,6 +52,7 @@ public class SearchActivity extends AppCompatActivity {
             Toast.makeText(SearchActivity.this, "Error: " + message, Toast.LENGTH_SHORT).show();
         }
     };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -63,7 +64,8 @@ public class SearchActivity extends AppCompatActivity {
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
 
         // 3. Make the status bar icons WHITE (since your app has a dark background)
-        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(),
+                getWindow().getDecorView());
         if (insetsController != null) {
             insetsController.setAppearanceLightStatusBars(false);
             insetsController.setAppearanceLightNavigationBars(false);
@@ -104,7 +106,6 @@ public class SearchActivity extends AppCompatActivity {
         // 1. Initialize PlayerManager globally
         PlayerManager.getInstance().init(this);
 
-
         // 2. Initialize the reusable Player Component
         motionLayout = findViewById(R.id.music_player_motionLayout);
         playerComponent = new PlayerComponent(motionLayout, PlayerManager.getInstance());
@@ -114,21 +115,36 @@ public class SearchActivity extends AppCompatActivity {
         // Initialize adapter with an empty lis
 
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
-//        recyclerView.setAdapter(adapter);
+        // recyclerView.setAdapter(adapter);
 
         // Listen to text changes
         searchEditText.addTextChangedListener(new TextWatcher() {
             @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
 
             @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
 
             @Override
             public void afterTextChanged(Editable s) {
                 performSearch(s.toString());
             }
         });
+
+        getOnBackPressedDispatcher().addCallback(this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        if (motionLayout.getProgress() > 0.0) {
+                            motionLayout.transitionToStart();
+                        } else {
+                            setEnabled(false);
+                            getOnBackPressedDispatcher().onBackPressed();
+                        }
+                    }
+                });
 
     }
 
@@ -166,15 +182,15 @@ public class SearchActivity extends AppCompatActivity {
         recyclerView.setAdapter(searchAdapter);
     }
 
-    @Override
-    public void onBackPressed() {
-        if (motionLayout.getProgress() > 0.0) {
-//            Toast.makeText(this, "player opened", Toast.LENGTH_SHORT).show();
-            motionLayout.transitionToStart();
-        } else {
-            super.onBackPressed();
-        }
-    }
+    // @Override
+    // public void onBackPressed() {
+    // if (motionLayout.getProgress() > 0.0) {
+    // // Toast.makeText(this, "player opened", Toast.LENGTH_SHORT).show();
+    // motionLayout.transitionToStart();
+    // } else {
+    // super.onBackPressed();
+    // }
+    // }
     @Override
     protected void onDestroy() {
         super.onDestroy();

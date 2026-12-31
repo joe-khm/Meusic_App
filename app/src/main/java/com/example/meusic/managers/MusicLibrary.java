@@ -84,7 +84,7 @@ public class MusicLibrary {
         void onError(String message);
     }
     public interface OnSongsSortedListener {
-        void onSongsSorted();
+        void onSongsSorted(List<Song> songs);
     }
 
     public interface OnFavouritesLoadedListener {
@@ -331,7 +331,7 @@ public class MusicLibrary {
 
         // Notify all fragments that the list has been sorted
         for (OnSongsSortedListener listener : sortListeners) {
-            listener.onSongsSorted();
+            listener.onSongsSorted(songs);
         }
     }
     public void showSortDialog(Context context) {

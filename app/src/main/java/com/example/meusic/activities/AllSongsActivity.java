@@ -8,7 +8,7 @@ import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
-
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
@@ -26,8 +26,7 @@ import com.example.meusic.managers.ThemeManager;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 
-
-public class AllSongsActivity extends AppCompatActivity implements ThemeManager.PrimaryColorListener{
+public class AllSongsActivity extends AppCompatActivity implements ThemeManager.PrimaryColorListener {
 
     private TabLayout tabLayout;
     private ViewPager2 viewPager;
@@ -47,7 +46,8 @@ public class AllSongsActivity extends AppCompatActivity implements ThemeManager.
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
 
         // 3. Make the status bar icons WHITE (since your app has a dark background)
-        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(),
+                getWindow().getDecorView());
         if (insetsController != null) {
             insetsController.setAppearanceLightStatusBars(false);
             insetsController.setAppearanceLightNavigationBars(false);
@@ -63,12 +63,24 @@ public class AllSongsActivity extends AppCompatActivity implements ThemeManager.
         // 1. Initialize PlayerManager globally
         PlayerManager.getInstance().init(this);
 
-
         // 2. Initialize the reusable Player Component
         motionLayout = findViewById(R.id.music_player_motionLayout);
         playerComponent = new PlayerComponent(motionLayout, PlayerManager.getInstance());
 
         ThemeManager.getInstance(this).addPrimaryColorListener(this);
+
+        getOnBackPressedDispatcher().addCallback(this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        if (motionLayout.getProgress() > 0.0) {
+                            motionLayout.transitionToStart();
+                        } else {
+                            setEnabled(false);
+                            getOnBackPressedDispatcher().onBackPressed();
+                        }
+                    }
+                });
     }
 
     private void updateTabLayoutPrimaryColor(int color) {
@@ -76,20 +88,21 @@ public class AllSongsActivity extends AppCompatActivity implements ThemeManager.
         tabLayout.setTabTextColors(Color.argb(180, 255, 255, 255), color);
         tabLayout.setBackgroundColor(Color.TRANSPARENT);
     }
+
     @Override
     public void onPrimaryColorChangeListener(int color) {
         updateTabLayoutPrimaryColor(color);
     }
 
-    @Override
-    public void onBackPressed() {
-        if (motionLayout.getProgress() > 0.0) {
-//            Toast.makeText(this, "player opened", Toast.LENGTH_SHORT).show();
-            motionLayout.transitionToStart();
-        } else {
-            super.onBackPressed();
-        }
-    }
+    // @Override
+    // public void onBackPressed() {
+    // if (motionLayout.getProgress() > 0.0) {
+    // // Toast.makeText(this, "player opened", Toast.LENGTH_SHORT).show();
+    // motionLayout.transitionToStart();
+    // } else {
+    // super.onBackPressed();
+    // }
+    // }
 
     @Override
     protected void onDestroy() {
@@ -129,20 +142,29 @@ public class AllSongsActivity extends AppCompatActivity implements ThemeManager.
         }
         return true;
     }
+
     private void setupTabs() {
         // Attach the adapter
         viewPager.setAdapter(new AllSongsPagerAdapter(this));
 
-        // Link TabLayout with ViewPager2 so swiping updates tabs and clicking tabs swipes
+        // Link TabLayout with ViewPager2 so swiping updates tabs and clicking tabs
+        // swipes
         tabLayoutMediator = new TabLayoutMediator(tabLayout, viewPager, (tab, position) -> {
             switch (position) {
-                case 0: tab.setText("Songs"); break;
-                case 1: tab.setText("Artists"); break;
-                case 2: tab.setText("Albums"); break;
+                case 0:
+                    tab.setText("Songs");
+                    break;
+                case 1:
+                    tab.setText("Artists");
+                    break;
+                case 2:
+                    tab.setText("Albums");
+                    break;
             }
         });
         tabLayoutMediator.attach();
     }
+
     protected void setupToolbar() {
         toolbar = findViewById(R.id.toolbar);
         if (toolbar != null) {

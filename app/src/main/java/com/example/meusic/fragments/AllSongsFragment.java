@@ -145,7 +145,7 @@ public class AllSongsFragment extends Fragment implements MusicLibrary.OnSongsSo
     }
 
     @Override
-    public void onSongsSorted() {
+    public void onSongsSorted(List<Song> songs) {
         if (adapter != null) {
             adapter.notifyDataSetChanged();
         }

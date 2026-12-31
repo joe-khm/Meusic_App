@@ -1,6 +1,9 @@
 package com.example.meusic.adapters;
+import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -18,6 +21,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.example.meusic.R;
 import com.example.meusic.database.entities.PlaylistEntity;
 import com.example.meusic.managers.FavoriteManager;
+import com.example.meusic.managers.MusicLibrary;
+import com.example.meusic.managers.PlayerManager;
 import com.example.meusic.managers.PlaylistManager;
 import com.example.meusic.models.Song;
 import com.example.meusic.models.SongOptionItem;
@@ -25,7 +30,7 @@ import com.example.meusic.models.SongOptionItem;
 import java.util.ArrayList;
 import java.util.List;
 
-public class SongAdapter extends RecyclerView.Adapter<SongAdapter.SongViewHolder> {
+public class SongAdapter extends RecyclerView.Adapter<SongAdapter.SongViewHolder> implements PlayerManager.PlayerStateListener, MusicLibrary.OnSongsSortedListener {
 
     private List<Song> songList;
 
@@ -34,6 +39,26 @@ public class SongAdapter extends RecyclerView.Adapter<SongAdapter.SongViewHolder
     private final List<SongOptionItem> songOptions = new ArrayList<>();
 
     private OnSongClickListener listener;
+    private int previousPlayingPosition = RecyclerView.NO_POSITION;
+
+    private final PlayerManager playerManager = PlayerManager.getInstance();
+    private final MusicLibrary musicLibrary = MusicLibrary.getInstance();
+
+    @Override
+    public void onSongsSorted(List<Song> songs) {
+        songList = playerManager.getQueue();
+        int newPosition = findSongPosition();
+
+        if (previousPlayingPosition != RecyclerView.NO_POSITION) {
+            notifyItemChanged(previousPlayingPosition, "PLAYING_STATE");
+        }
+
+        if (newPosition != RecyclerView.NO_POSITION) {
+            notifyItemChanged(newPosition, "PLAYING_STATE");
+        }
+
+        previousPlayingPosition = newPosition;
+    }
 
     public interface OnSongClickListener {
         void onSongClick(Song song, int position);
@@ -42,6 +67,57 @@ public class SongAdapter extends RecyclerView.Adapter<SongAdapter.SongViewHolder
     public SongAdapter(List<Song> songList, OnSongClickListener listener) {
         this.songList = songList;
         this.listener = listener;
+    }
+    private int findSongPosition() {
+        long songId = playerManager.getCurrentSongId();
+        for (int i = 0; i < songList.size(); i++) {
+            if (songList.get(i).getId() == songId) {
+                return i;
+            }
+        }
+        return RecyclerView.NO_POSITION;
+    }
+    @Override
+    public void onSongChanged(Song song) {
+        int newPosition = findSongPosition();
+
+        if (previousPlayingPosition != RecyclerView.NO_POSITION) {
+            notifyItemChanged(previousPlayingPosition, "PLAYING_STATE");
+        }
+
+        if (newPosition != RecyclerView.NO_POSITION) {
+            notifyItemChanged(newPosition, "PLAYING_STATE");
+        }
+
+        previousPlayingPosition = newPosition;
+    }
+
+    @Override
+    public void onPlaybackStateChanged(boolean isPlaying) {
+        int position = findSongPosition();
+
+        if (position != RecyclerView.NO_POSITION) {
+            notifyItemChanged(position, "PLAYING_STATE");
+        }
+    }
+
+    @Override
+    public void onProgressChanged(int currentMs, int totalMs) {
+        // Not needed for this adapter.
+    }
+
+    @Override
+    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onAttachedToRecyclerView(recyclerView);
+        playerManager.addListener(this);
+        musicLibrary.addSortListener(this);
+    }
+
+    @Override
+    public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
+        playerManager.removeListener(this);
+        musicLibrary.removeSortListener(this);
+        super.onDetachedFromRecyclerView(recyclerView);
     }
 
     @NonNull
@@ -52,12 +128,31 @@ public class SongAdapter extends RecyclerView.Adapter<SongAdapter.SongViewHolder
     }
 
     @Override
-    public void onBindViewHolder(@NonNull SongViewHolder holder, int position) {
+    public void onBindViewHolder(@NonNull SongViewHolder holder, int position, @NonNull List<Object> payloads) {
+
+        if (!payloads.isEmpty() && payloads.contains("PLAYING_STATE")) {
+            Song song = songList.get(position);
+
+            holder.bindPlayingState(
+                    playerManager.isSongPlaying(song.getId())
+            );
+            return;
+        }
+
+        onBindViewHolder(holder, position);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull SongViewHolder holder, @SuppressLint("RecyclerView") int position) {
         Song song = songList.get(position);
 
         holder.title.setText(song.getTitle());
         holder.artist.setText(song.getArtist());
         holder.album.setText(song.getAlbum());
+
+
+        boolean isPlaying = playerManager.isSongPlaying(song.getId());
+        holder.bindPlayingState(isPlaying);
 
         // Format duration from milliseconds to MM:SS
         holder.duration.setText(formatDuration(song.getDuration()));
@@ -293,17 +388,83 @@ public class SongAdapter extends RecyclerView.Adapter<SongAdapter.SongViewHolder
     }
 
     public static class SongViewHolder extends RecyclerView.ViewHolder {
+
         TextView title, artist, duration, album;
-        ImageView optionsDots;
-        View divider;
+        ImageView optionsDots, playingIcon;
+        View divider, constraintBox;
+
+        private final Handler handler = new Handler(Looper.getMainLooper());
+
+        private boolean isAnimating = false;
+        private boolean isFirstImage = true;
+
+        private static final int DURATION_MS = 300;
+
+        private final Runnable iconSwitcher;
+
         public SongViewHolder(@NonNull View itemView) {
             super(itemView);
+
             title = itemView.findViewById(R.id.song_title);
             artist = itemView.findViewById(R.id.song_artist);
             album = itemView.findViewById(R.id.album_name);
             duration = itemView.findViewById(R.id.song_duration);
             divider = itemView.findViewById(R.id.song_divider);
             optionsDots = itemView.findViewById(R.id.two_dots_option);
+            playingIcon = itemView.findViewById(R.id.playing_icon);
+            constraintBox = itemView.findViewById(R.id.constraint_box);
+
+            iconSwitcher = new Runnable() {
+                @Override
+                public void run() {
+
+                    if (!isAnimating) return;
+
+                    if (isFirstImage) {
+                        playingIcon.setImageResource(R.drawable.ic_music_bars_1);
+                    } else {
+                        playingIcon.setImageResource(R.drawable.ic_music_bars_2);
+                    }
+
+                    isFirstImage = !isFirstImage;
+
+                    handler.postDelayed(this, DURATION_MS);
+                }
+            };
+        }
+
+        public void startAnimation() {
+
+            if (isAnimating) return;
+
+            isAnimating = true;
+
+            handler.removeCallbacks(iconSwitcher);
+
+            isFirstImage = true;
+
+            playingIcon.setVisibility(View.VISIBLE);
+            playingIcon.setImageResource(R.drawable.ic_music_bars_1);
+
+            handler.postDelayed(iconSwitcher, DURATION_MS);
+        }
+
+        public void stopAnimation() {
+
+            isAnimating = false;
+
+            handler.removeCallbacks(iconSwitcher);
+
+            playingIcon.setVisibility(View.GONE);
+        }
+
+        public void bindPlayingState(boolean isPlaying) {
+
+            if (isPlaying) {
+                startAnimation();
+            } else {
+                stopAnimation();
+            }
         }
     }
 }

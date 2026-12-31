@@ -5,7 +5,7 @@ import android.os.Bundle;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.TextView;
-
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -50,7 +50,8 @@ public class FavouriteActivity extends AppCompatActivity {
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
 
         // 3. Make the status bar icons WHITE (since your app has a dark background)
-        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(),
+                getWindow().getDecorView());
         if (insetsController != null) {
             insetsController.setAppearanceLightStatusBars(false);
             insetsController.setAppearanceLightNavigationBars(false);
@@ -62,7 +63,6 @@ public class FavouriteActivity extends AppCompatActivity {
         // 1. Initialize PlayerManager globally
         PlayerManager.getInstance().init(this);
 
-
         // 2. Initialize the reusable Player Component
         motionLayout = findViewById(R.id.music_player_motionLayout);
         playerComponent = new PlayerComponent(motionLayout, PlayerManager.getInstance());
@@ -73,12 +73,24 @@ public class FavouriteActivity extends AppCompatActivity {
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
 
         loadFavoritesFromDatabase();
+
+        getOnBackPressedDispatcher().addCallback(this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        if (motionLayout.getProgress() > 0.0) {
+                            motionLayout.transitionToStart();
+                        } else {
+                            setEnabled(false);
+                            getOnBackPressedDispatcher().onBackPressed();
+                        }
+                    }
+                });
     }
 
     private void loadFavoritesFromDatabase() {
         // 1. Get the LiveData from the database
-        LiveData<List<FavoriteEntity>> favoritesLiveData =
-                FavoriteManager.getInstance(this).getAllFavorites();
+        LiveData<List<FavoriteEntity>> favoritesLiveData = FavoriteManager.getInstance(this).getAllFavorites();
 
         // 2. Observe it. Whenever the DB changes, this block runs automatically!
         favoritesLiveData.observe(this, favoriteEntities -> {
@@ -114,15 +126,15 @@ public class FavouriteActivity extends AppCompatActivity {
             recyclerView.setAdapter(adapter);
         });
     }
-    @Override
-    public void onBackPressed() {
-        if (motionLayout.getProgress() > 0.0) {
-//            Toast.makeText(this, "player opened", Toast.LENGTH_SHORT).show();
-            motionLayout.transitionToStart();
-        } else {
-            super.onBackPressed();
-        }
-    }
+    // @Override
+    // public void onBackPressed() {
+    // if (motionLayout.getProgress() > 0.0) {
+    // // Toast.makeText(this, "player opened", Toast.LENGTH_SHORT).show();
+    // motionLayout.transitionToStart();
+    // } else {
+    // super.onBackPressed();
+    // }
+    // }
 
     @Override
     protected void onDestroy() {
@@ -132,6 +144,7 @@ public class FavouriteActivity extends AppCompatActivity {
             playerComponent.detach();
         }
     }
+
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         if (item.getItemId() == android.R.id.home) {
@@ -140,6 +153,7 @@ public class FavouriteActivity extends AppCompatActivity {
         }
         return super.onOptionsItemSelected(item);
     }
+
     protected void setupToolbar() {
         toolbar = findViewById(R.id.toolbar);
         if (toolbar != null) {

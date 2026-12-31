@@ -13,5 +13,12 @@
         android:paddingBottom="150dp"
         />
 
-
+<!--    <ImageView-->
+<!--        android:layout_width="50dp"-->
+<!--        android:layout_height="50dp"-->
+<!--        android:src="@drawable/ic_add"-->
+<!--        android:tint="@color/brand_red"-->
+<!--        android:layout_gravity="bottom|end"-->
+<!--        android:layout_margin="24dp"-->
+<!--        />-->
 </FrameLayout>

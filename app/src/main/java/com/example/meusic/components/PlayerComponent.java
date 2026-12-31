@@ -19,6 +19,15 @@ import android.widget.TextView;
 import androidx.constraintlayout.motion.widget.MotionLayout;
 import androidx.core.graphics.drawable.DrawableCompat;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.LifecycleOwner;
+import android.content.Context;
+import android.util.Log;
+
+import android.content.ContentUris;
+
 import com.example.meusic.R;
 import com.example.meusic.managers.FavoriteManager;
 import com.example.meusic.managers.PlayerManager;

@@ -95,7 +95,7 @@ public class AllAlbumsFragment extends Fragment implements MusicLibrary.OnSongsS
     }
 
     @Override
-    public void onSongsSorted() {
+    public void onSongsSorted(List<Song> songs) {
         if (adapter != null) {
             adapter.notifyDataSetChanged();
             loadAlbums();

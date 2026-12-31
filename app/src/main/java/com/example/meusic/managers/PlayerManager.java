@@ -19,6 +19,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.MediaSession;
 
@@ -27,6 +28,9 @@ import com.example.meusic.services.PlaybackService;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class PlayerManager {
     private static PlayerManager instance;
@@ -45,6 +49,7 @@ public class PlayerManager {
     private PowerManager.WakeLock wakeLock;
 
     private Bitmap currentAlbumArt;
+    private final ExecutorService artExecutor = Executors.newSingleThreadExecutor();
 
     public enum PlaybackMode {
         SHUFFLE, REPEAT_NONE, REPEAT_ALL, REPEAT_ONE
@@ -56,19 +61,23 @@ public class PlayerManager {
         void onPlaybackModeChanged(PlaybackMode mode);
     }
 
-    private final List<OnPlaybackModeChangedListener> modeListeners = new ArrayList<>();
-    private final List<PlayerStateListener> listeners = new ArrayList<>();
-
     public interface PlayerStateListener {
         void onSongChanged(Song song);
+
         void onPlaybackStateChanged(boolean isPlaying);
+
         void onProgressChanged(int currentMs, int totalMs);
     }
 
-    private PlayerManager() {}
+    private final CopyOnWriteArrayList<OnPlaybackModeChangedListener> modeListeners = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<PlayerStateListener> listeners = new CopyOnWriteArrayList<>();
+
+    private PlayerManager() {
+    }
 
     public static synchronized PlayerManager getInstance() {
-        if (instance == null) instance = new PlayerManager();
+        if (instance == null)
+            instance = new PlayerManager();
         return instance;
     }
 
@@ -82,13 +91,13 @@ public class PlayerManager {
     }
 
     private void buildPlayer() {
-        if (player != null) return;
+        if (player != null)
+            return;
 
-        androidx.media3.common.AudioAttributes attributes =
-                new androidx.media3.common.AudioAttributes.Builder()
-                        .setUsage(C.USAGE_MEDIA)
-                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                        .build();
+        androidx.media3.common.AudioAttributes attributes = new androidx.media3.common.AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                .build();
 
         player = new ExoPlayer.Builder(appContext)
                 .setAudioAttributes(attributes, true)
@@ -132,7 +141,8 @@ public class PlayerManager {
     }
 
     public ExoPlayer getPlayer() {
-        if (player == null && appContext != null) buildPlayer();
+        if (player == null && appContext != null)
+            buildPlayer();
         return player;
     }
 
@@ -141,7 +151,8 @@ public class PlayerManager {
     }
 
     public void setMediaSession(MediaSession session) {
-        if (mediaSession != null && mediaSession != session) mediaSession.release();
+        if (mediaSession != null && mediaSession != session)
+            mediaSession.release();
         mediaSession = session;
     }
 
@@ -150,7 +161,8 @@ public class PlayerManager {
     }
 
     public void addListener(PlayerStateListener listener) {
-        if (!listeners.contains(listener)) listeners.add(listener);
+        if (!listeners.contains(listener))
+            listeners.add(listener);
     }
 
     public void removeListener(PlayerStateListener listener) {
@@ -162,14 +174,17 @@ public class PlayerManager {
     }
 
     public void playSong(Song song, List<Song> newQueue) {
-        if (appContext == null) return;
+        if (appContext == null)
+            return;
         queue = newQueue;
         currentIndex = newQueue.indexOf(song);
-        if (currentIndex < 0) return;
+        if (currentIndex < 0)
+            return;
 
         buildPlayer();
         List<MediaItem> items = new ArrayList<>();
-        for (Song s : newQueue) items.add(createMediaItem(s));
+        for (Song s : newQueue)
+            items.add(createMediaItem(s));
 
         player.setMediaItems(items, currentIndex, 0);
         applyPlaybackMode();
@@ -183,7 +198,8 @@ public class PlayerManager {
 
     public void playPause() {
         buildPlayer();
-        if (player == null) return;
+        if (player == null)
+            return;
 
         if (queue == null || queue.isEmpty()) {
             Toast.makeText(appContext, "There are no songs", Toast.LENGTH_LONG).show();
@@ -195,8 +211,11 @@ public class PlayerManager {
             return;
         }
 
-        if (player.isPlaying()) player.pause();
-        else player.play();
+        if (player.isPlaying()) {
+            player.pause();
+        } else {
+            player.play();
+        }
 
         updateServiceNotification();
     }
@@ -207,9 +226,11 @@ public class PlayerManager {
     }
 
     public void next() {
-        if (queue == null || queue.isEmpty()) return;
+        if (queue == null || queue.isEmpty())
+            return;
         buildPlayer();
-        if (player == null) return;
+        if (player == null)
+            return;
 
         if (playbackMode == PlaybackMode.REPEAT_ONE) {
             player.seekTo(0);
@@ -229,9 +250,11 @@ public class PlayerManager {
     }
 
     public void prev() {
-        if (queue == null || queue.isEmpty()) return;
+        if (queue == null || queue.isEmpty())
+            return;
         buildPlayer();
-        if (player == null) return;
+        if (player == null)
+            return;
 
         if (playbackMode == PlaybackMode.REPEAT_ONE) {
             player.seekTo(0);
@@ -251,16 +274,27 @@ public class PlayerManager {
     }
 
     public void seekTo(int positionMs) {
-        if (player != null) player.seekTo(positionMs);
+        if (player != null)
+            player.seekTo(positionMs);
     }
 
     public boolean isPlaying() {
         return player != null && player.isPlaying();
     }
 
+    public long getCurrentSongId() {
+        Song song = getCurrentSong();
+        return song != null ? song.getId() : -1;
+    }
+
+    public boolean isSongPlaying(long songId) {
+        return isPlaying() && getCurrentSongId() == songId;
+    }
+
     public Song getCurrentSong() {
         return queue != null && currentIndex >= 0 && currentIndex < queue.size()
-                ? queue.get(currentIndex) : null;
+                ? queue.get(currentIndex)
+                : null;
     }
 
     private MediaItem createMediaItem(Song song) {
@@ -279,8 +313,18 @@ public class PlayerManager {
     }
 
     private void updateCurrentSongMetadata() {
-        Song song = getCurrentSong();
-        if (song != null) currentAlbumArt = getAlbumArtBitmap(song);
+
+        final Song song = getCurrentSong();
+        if (song == null)
+            return;
+
+        artExecutor.execute(() -> {
+            Bitmap art = getAlbumArtBitmap(song); // off the main thread now
+            handler.post(() -> {
+                currentAlbumArt = art;
+                updateServiceNotification(); // notification can use it now
+            });
+        });
     }
 
     public void releasePlayer() {
@@ -292,54 +336,68 @@ public class PlayerManager {
             player = null;
         }
         isPlaying = false;
-        abandonAudioFocus();
+        // abandonAudioFocus();
         releaseWakeLock();
         notifyPlaybackState();
     }
 
-    private boolean requestAudioFocus() {
-        if (audioManager == null) return true;
+    /*
+     * commented for now because ExoPlayer handles focus.
+     * The one case where we'd use it:
+     * ExoPlayer pauses on CAN_DUCK instead of lowering the volume,
+     * so a notification or a Maps prompt stops your track instead of
+     * ducking under it. that's the only real reason
+     * to go custom.
+     */
+    // private boolean requestAudioFocus() {
+    // if (audioManager == null)
+    // return true;
 
-        android.media.AudioAttributes attributes = new android.media.AudioAttributes.Builder()
-                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build();
+    // android.media.AudioAttributes attributes = new
+    // android.media.AudioAttributes.Builder()
+    // .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+    // .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+    // .build();
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                    .setAudioAttributes(attributes)
-                    .setOnAudioFocusChangeListener(audioFocusChangeListener)
-                    .build();
-            return audioManager.requestAudioFocus(audioFocusRequest)
-                    == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
-        }
+    // if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    // audioFocusRequest = new
+    // AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+    // .setAudioAttributes(attributes)
+    // .setOnAudioFocusChangeListener(audioFocusChangeListener)
+    // .build();
+    // return audioManager.requestAudioFocus(audioFocusRequest) ==
+    // AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+    // }
 
-        return audioManager.requestAudioFocus(
-                audioFocusChangeListener, AudioManager.STREAM_MUSIC,
-                AudioManager.AUDIOFOCUS_GAIN)
-                == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
-    }
+    // return audioManager.requestAudioFocus(
+    // audioFocusChangeListener, AudioManager.STREAM_MUSIC,
+    // AudioManager.AUDIOFOCUS_GAIN) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+    // }
 
-    private void abandonAudioFocus() {
-        if (audioManager == null) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
-            audioManager.abandonAudioFocusRequest(audioFocusRequest);
-        } else {
-            audioManager.abandonAudioFocus(audioFocusChangeListener);
-        }
-    }
+    // private void abandonAudioFocus() {
+    // if (audioManager == null)
+    // return;
+    // if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest !=
+    // null) {
+    // audioManager.abandonAudioFocusRequest(audioFocusRequest);
+    // } else {
+    // audioManager.abandonAudioFocus(audioFocusChangeListener);
+    // }
+    // }
 
-    private final AudioManager.OnAudioFocusChangeListener audioFocusChangeListener = focus -> {
-        if (player == null) return;
-        if (focus == AudioManager.AUDIOFOCUS_LOSS ||
-                focus == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-            player.pause();
-        } else if (focus == AudioManager.AUDIOFOCUS_GAIN) {
-            player.setVolume(1f);
-        } else if (focus == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
-            player.setVolume(0.2f);
-        }
-    };
+    // private final AudioManager.OnAudioFocusChangeListener
+    // audioFocusChangeListener = focus -> {
+    // if (player == null)
+    // return;
+    // if (focus == AudioManager.AUDIOFOCUS_LOSS ||
+    // focus == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+    // player.pause();
+    // } else if (focus == AudioManager.AUDIOFOCUS_GAIN) {
+    // player.setVolume(1f);
+    // } else if (focus == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+    // player.setVolume(0.2f);
+    // }
+    // };
 
     private Bitmap getAlbumArtBitmap(Song song) {
         MediaMetadataRetriever retriever = new MediaMetadataRetriever();
@@ -354,13 +412,17 @@ public class PlayerManager {
             }
         } catch (Exception ignored) {
         } finally {
-            try { retriever.release(); } catch (Exception ignored) {}
+            try {
+                retriever.release();
+            } catch (Exception ignored) {
+            }
         }
         return null;
     }
 
     private void applyPlaybackMode() {
-        if (player == null) return;
+        if (player == null)
+            return;
 
         switch (playbackMode) {
             case REPEAT_ONE:
@@ -377,10 +439,10 @@ public class PlayerManager {
                 player.setRepeatMode(Player.REPEAT_MODE_ALL);
                 player.setShuffleModeEnabled(true);
                 break;
-//            case REPEAT_NONE:
-//                player.setRepeatMode(Player.REPEAT_MODE_OFF);
-//                player.setShuffleModeEnabled(false);
-//                break;
+            // case REPEAT_NONE:
+            // player.setRepeatMode(Player.REPEAT_MODE_OFF);
+            // player.setShuffleModeEnabled(false);
+            // break;
         }
     }
 
@@ -399,11 +461,13 @@ public class PlayerManager {
     }
 
     private void releaseWakeLock() {
-        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        if (wakeLock != null && wakeLock.isHeld())
+            wakeLock.release();
     }
 
     private void updateServiceNotification() {
-        if (appContext == null) return;
+        if (appContext == null)
+            return;
         android.content.Intent intent = new android.content.Intent(
                 appContext, PlaybackService.class);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -421,11 +485,13 @@ public class PlayerManager {
     }
 
     private void startProgressUpdate() {
-        if (updateProgressRunnable != null) return;
+        if (updateProgressRunnable != null)
+            return;
         updateProgressRunnable = new Runnable() {
             @Override
             public void run() {
-                if (player != null && player.isPlaying()) notifyProgress();
+                if (player != null && player.isPlaying())
+                    notifyProgress();
                 handler.postDelayed(this, 1000);
             }
         };
@@ -442,24 +508,28 @@ public class PlayerManager {
     private void notifySongChanged() {
         Song song = getCurrentSong();
         if (song != null) {
-            for (PlayerStateListener l : listeners) l.onSongChanged(song);
+            for (PlayerStateListener l : listeners)
+                l.onSongChanged(song);
         }
     }
 
     private void notifyPlaybackState() {
-        for (PlayerStateListener l : listeners) l.onPlaybackStateChanged(isPlaying());
+        for (PlayerStateListener l : listeners)
+            l.onPlaybackStateChanged(isPlaying());
     }
 
     private void notifyProgress() {
         if (player != null && player.getDuration() != C.TIME_UNSET) {
             int current = (int) player.getCurrentPosition();
             int total = (int) player.getDuration();
-            for (PlayerStateListener l : listeners) l.onProgressChanged(current, total);
+            for (PlayerStateListener l : listeners)
+                l.onProgressChanged(current, total);
         }
     }
 
     public void addModeListener(OnPlaybackModeChangedListener listener) {
-        if (!modeListeners.contains(listener)) modeListeners.add(listener);
+        if (!modeListeners.contains(listener))
+            modeListeners.add(listener);
     }
 
     public void removeModeListener(OnPlaybackModeChangedListener listener) {
@@ -474,10 +544,18 @@ public class PlayerManager {
 
     public void cyclePlaybackMode() {
         switch (playbackMode) {
-            case REPEAT_ALL: playbackMode = PlaybackMode.REPEAT_ONE; break;
-            case REPEAT_ONE: playbackMode = PlaybackMode.SHUFFLE; break;
-            case SHUFFLE: playbackMode = PlaybackMode.REPEAT_NONE; break;
-            case REPEAT_NONE: playbackMode = PlaybackMode.REPEAT_ALL; break;
+            case REPEAT_ALL:
+                playbackMode = PlaybackMode.REPEAT_ONE;
+                break;
+            case REPEAT_ONE:
+                playbackMode = PlaybackMode.SHUFFLE;
+                break;
+            case SHUFFLE:
+                playbackMode = PlaybackMode.REPEAT_NONE;
+                break;
+            case REPEAT_NONE:
+                playbackMode = PlaybackMode.REPEAT_ALL;
+                break;
         }
         applyPlaybackMode();
         notifyPlaybackModeChanged();
@@ -507,11 +585,13 @@ public class PlayerManager {
     public void setCurrentSong(Song song, List<Song> queue) {
         setQueue(queue);
         currentIndex = queue.indexOf(song);
-        if (currentIndex < 0) return;
+        if (currentIndex < 0)
+            return;
 
         buildPlayer();
         List<MediaItem> items = new ArrayList<>();
-        for (Song s : queue) items.add(createMediaItem(s));
+        for (Song s : queue)
+            items.add(createMediaItem(s));
         player.setMediaItems(items, currentIndex, 0);
         applyPlaybackMode();
         player.prepare();
@@ -520,6 +600,11 @@ public class PlayerManager {
         updateServiceNotification();
     }
 
-    public int getCurrentIndex() { return currentIndex; }
-    public List<Song> getQueue() { return queue; }
+    public int getCurrentIndex() {
+        return currentIndex;
+    }
+
+    public List<Song> getQueue() {
+        return queue;
+    }
 }

@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.TextView;
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
@@ -49,7 +50,8 @@ public class PlaylistDetailActivity extends AppCompatActivity {
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
 
         // 3. Make the status bar icons WHITE (since your app has a dark background)
-        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(),
+                getWindow().getDecorView());
         if (insetsController != null) {
             insetsController.setAppearanceLightStatusBars(false);
             insetsController.setAppearanceLightNavigationBars(false);
@@ -63,6 +65,19 @@ public class PlaylistDetailActivity extends AppCompatActivity {
         setupPlayer();
         setupRecyclerView();
         loadPlaylistSongs();
+
+        getOnBackPressedDispatcher().addCallback(this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        if (motionLayout.getProgress() > 0.0) {
+                            motionLayout.transitionToStart();
+                        } else {
+                            setEnabled(false);
+                            getOnBackPressedDispatcher().onBackPressed();
+                        }
+                    }
+                });
     }
 
     private void setupToolbar(String name) {
@@ -130,61 +145,63 @@ public class PlaylistDetailActivity extends AppCompatActivity {
             }
         });
     }
+
     private void setupDragAndDrop(RecyclerView recyclerView) {
-        ItemTouchHelper.SimpleCallback simpleItemTouchCallback =
-                new ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0) {
+        ItemTouchHelper.SimpleCallback simpleItemTouchCallback = new ItemTouchHelper.SimpleCallback(
+                ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0) {
 
-                    @Override
-                    public boolean onMove(@NonNull RecyclerView recyclerView,
-                                          @NonNull RecyclerView.ViewHolder viewHolder,
-                                          @NonNull RecyclerView.ViewHolder target) {
-                        int fromPosition = viewHolder.getAdapterPosition();
-                        int toPosition = target.getAdapterPosition();
+            @Override
+            public boolean onMove(@NonNull RecyclerView recyclerView,
+                    @NonNull RecyclerView.ViewHolder viewHolder,
+                    @NonNull RecyclerView.ViewHolder target) {
+                int fromPosition = viewHolder.getAdapterPosition();
+                int toPosition = target.getAdapterPosition();
 
-                        // Tell the adapter to shift the items and animate
-                        adapter.onItemMove(fromPosition, toPosition);
-                        return true; // Return true to indicate the move was successful
-                    }
+                // Tell the adapter to shift the items and animate
+                adapter.onItemMove(fromPosition, toPosition);
+                return true; // Return true to indicate the move was successful
+            }
 
-                    @Override
-                    public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
-                        // We don't want swipe-to-delete, so leave this empty
-                    }
+            @Override
+            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
+                // We don't want swipe-to-delete, so leave this empty
+            }
 
-                    @Override
-                    public void clearView(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
-                        super.clearView(recyclerView, viewHolder);
+            @Override
+            public void clearView(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
+                super.clearView(recyclerView, viewHolder);
 
-                        // This is called when the user drops the item.
-                        // Save the new order to the database!
-                        List<Long> newOrder = new ArrayList<>();
-                        for (Song song : adapter.getCurrentSongs()) {
-                            newOrder.add(song.getId());
-                        }
+                // This is called when the user drops the item.
+                // Save the new order to the database!
+                List<Long> newOrder = new ArrayList<>();
+                for (Song song : adapter.getCurrentSongs()) {
+                    newOrder.add(song.getId());
+                }
 
-                        // Save to database in the background
-                        PlaylistManager.getInstance(PlaylistDetailActivity.this)
-                                .reorderPlaylist(playlistId, newOrder);
-                    }
-                };
+                // Save to database in the background
+                PlaylistManager.getInstance(PlaylistDetailActivity.this)
+                        .reorderPlaylist(playlistId, newOrder);
+            }
+        };
 
         ItemTouchHelper itemTouchHelper = new ItemTouchHelper(simpleItemTouchCallback);
         itemTouchHelper.attachToRecyclerView(recyclerView);
     }
 
-    @Override
-    public void onBackPressed() {
-        if (motionLayout.getProgress() > 0.0) {
-            motionLayout.transitionToStart();
-        } else {
-            super.onBackPressed();
-        }
-    }
+    // @Override
+    // public void onBackPressed() {
+    // if (motionLayout.getProgress() > 0.0) {
+    // motionLayout.transitionToStart();
+    // } else {
+    // super.onBackPressed();
+    // }
+    // }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (playerComponent != null) playerComponent.detach();
+        if (playerComponent != null)
+            playerComponent.detach();
     }
 
     @Override

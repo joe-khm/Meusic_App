@@ -5,7 +5,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.widget.Toast;
-
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
@@ -57,7 +57,7 @@ public class MainActivity extends AppCompatActivity implements ThemeManager.Prim
 
         @Override
         public void onPermissionRequired(String permission) {
-            requestPermissions(new String[]{permission}, AUDIO_PERMISSION_REQUEST_CODE);
+            requestPermissions(new String[] { permission }, AUDIO_PERMISSION_REQUEST_CODE);
         }
 
         @Override
@@ -80,7 +80,6 @@ public class MainActivity extends AppCompatActivity implements ThemeManager.Prim
         }
     };
 
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -92,7 +91,8 @@ public class MainActivity extends AppCompatActivity implements ThemeManager.Prim
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
 
         // 3. Make the status bar icons WHITE (since your app has a dark background)
-        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        WindowInsetsControllerCompat insetsController = WindowCompat.getInsetsController(getWindow(),
+                getWindow().getDecorView());
         if (insetsController != null) {
             insetsController.setAppearanceLightStatusBars(false);
             insetsController.setAppearanceLightNavigationBars(false);
@@ -108,7 +108,8 @@ public class MainActivity extends AppCompatActivity implements ThemeManager.Prim
         menuList.add(new MenuItem(R.drawable.ic_music, "All songs", "0 songs"));
         menuList.add(new MenuItem(R.drawable.ic_playlist, "Playlists", "1"));
         menuList.add(new MenuItem(R.drawable.ic_favorite, "Favourite", "0 songs"));
-//        menuList.add(new MenuItem(R.drawable.ic_recent, "Recently played", "644 songs"));
+        // menuList.add(new MenuItem(R.drawable.ic_recent, "Recently played", "644
+        // songs"));
         menuList.add(new MenuItem(R.drawable.ic_settings, "Settings", ""));
         adapter = new MenuAdapter(this, menuList, new MenuAdapter.OnItemClickListener() {
             @Override
@@ -134,6 +135,19 @@ public class MainActivity extends AppCompatActivity implements ThemeManager.Prim
 
         ThemeManager.getInstance(this).addPrimaryColorListener(this);
 
+        getOnBackPressedDispatcher().addCallback(this,
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        if (motionLayout.getProgress() > 0.0) {
+                            motionLayout.transitionToStart();
+                        } else {
+                            setEnabled(false);
+                            getOnBackPressedDispatcher().onBackPressed();
+                        }
+                    }
+                });
+
     }
 
     private void handleMenuClick(MenuItem item, int position) {
@@ -142,32 +156,34 @@ public class MainActivity extends AppCompatActivity implements ThemeManager.Prim
         switch (position) {
             case 0:
                 // "All songs" clicked
-//                Toast.makeText(this, "Opening All Songs...", Toast.LENGTH_SHORT).show();
-                 Intent allSongIntent = new Intent(this, AllSongsActivity.class);
-                 startActivity(allSongIntent);
+                // Toast.makeText(this, "Opening All Songs...", Toast.LENGTH_SHORT).show();
+                Intent allSongIntent = new Intent(this, AllSongsActivity.class);
+                startActivity(allSongIntent);
                 break;
 
             case 1:
                 // "Playlists" clicked
-//                Toast.makeText(this, "Opening Playlists...", Toast.LENGTH_SHORT).show();
+                // Toast.makeText(this, "Opening Playlists...", Toast.LENGTH_SHORT).show();
                 Intent playlistIntent = new Intent(this, PlaylistActivity.class);
                 startActivity(playlistIntent);
                 break;
 
             case 2:
                 // "Favourite" clicked
-//                Toast.makeText(this, "Opening Favourites...", Toast.LENGTH_SHORT).show();
+                // Toast.makeText(this, "Opening Favourites...", Toast.LENGTH_SHORT).show();
                 Intent favouriteIntent = new Intent(this, FavouriteActivity.class);
                 startActivity(favouriteIntent);
                 break;
 
             case 3:
                 // "Settings" clicked
-//                Toast.makeText(this, "Opening Settings...", Toast.LENGTH_SHORT).show();
+                // Toast.makeText(this, "Opening Settings...", Toast.LENGTH_SHORT).show();
                 Intent intent = new Intent(this, SettingsActivity.class);
                 startActivity(intent);
                 break;
-        }}
+        }
+    }
+
     protected void setupToolbar() {
         // Include the toolbar layout from the activity's XML
         // Assuming the activity layout has <include layout="@layout/toolbar"/>
@@ -182,10 +198,9 @@ public class MainActivity extends AppCompatActivity implements ThemeManager.Prim
         }
     }
 
-
-
     @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+            @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == AUDIO_PERMISSION_REQUEST_CODE) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
@@ -196,15 +211,15 @@ public class MainActivity extends AppCompatActivity implements ThemeManager.Prim
             }
         }
     }
-    @Override
-    public void onBackPressed() {
-        if (motionLayout.getProgress() > 0.0) {
-//            Toast.makeText(this, "player opened", Toast.LENGTH_SHORT).show();
-            motionLayout.transitionToStart();
-        } else {
-            super.onBackPressed();
-        }
-    }
+    // @Override
+    // public void onBackPressed() {
+    // if (motionLayout.getProgress() > 0.0) {
+    // // Toast.makeText(this, "player opened", Toast.LENGTH_SHORT).show();
+    // motionLayout.transitionToStart();
+    // } else {
+    // super.onBackPressed();
+    // }
+    // }
 
     @Override
     protected void onDestroy() {
@@ -216,13 +231,13 @@ public class MainActivity extends AppCompatActivity implements ThemeManager.Prim
         ThemeManager.getInstance(this).removePrimaryColorListener(this);
         savePlayerState();
     }
+
     private void savePlayerState() {
         PlayerManager manager = PlayerManager.getInstance();
         stateManager.saveState(
                 manager.getPlaybackMode(),
                 manager.getCurrentIndex(), // Add this getter to PlayerManager
-                manager.getQueue(),         // Add this getter to PlayerManager
-                MusicLibrary.getInstance().getCurrentSortIndex()
-        );
+                manager.getQueue(), // Add this getter to PlayerManager
+                MusicLibrary.getInstance().getCurrentSortIndex());
     }
 }

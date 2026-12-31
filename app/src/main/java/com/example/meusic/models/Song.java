@@ -6,10 +6,12 @@ public class Song {
     private String artist;
     private String album;
     private long duration; // in milliseconds
-    private String data;   // file path
+    private String data; // file path
     private String dateAdded;
     private int trackNumber;
-    public Song(long id, String title, String artist, String album, long duration, String data, String dateAdded, int trackNumber) {
+
+    public Song(long id, String title, String artist, String album, long duration, String data, String dateAdded,
+            int trackNumber) {
         this.id = id;
         this.title = title;
         this.artist = artist;
@@ -21,12 +23,51 @@ public class Song {
     }
 
     // Getters
-    public long getId() { return id; }
-    public String getTitle() { return title; }
-    public String getArtist() { return artist; }
-    public String getAlbum() { return album; }
-    public long getDuration() { return duration; }
-    public String getData() { return data; }
-    public String getDate() { return dateAdded; }
-    public int getTrackNumber() { return trackNumber; }
+    public long getId() {
+        return id;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getArtist() {
+        return artist;
+    }
+
+    public String getAlbum() {
+        return album;
+    }
+
+    public long getDuration() {
+        return duration;
+    }
+
+    public String getData() {
+        return data;
+    }
+
+    public String getDate() {
+        return dateAdded;
+    }
+
+    public int getTrackNumber() {
+        return trackNumber;
+    }
+
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o)
+            return true;
+        if (!(o instanceof Song))
+            return false;
+        return id == ((Song) o).id;
+    }
+
+    @Override
+    public int hashCode() {
+        return Long.hashCode(id);
+    }
+
 }
