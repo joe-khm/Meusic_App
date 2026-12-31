@@ -329,8 +329,15 @@ public class MusicLibrary {
                 break;
         }
 
-        // Notify all fragments that the list has been sorted
-        for (OnSongsSortedListener listener : sortListeners) {
+        // The songs list is THE single source of truth and it was re-sorted in
+        // place. Re-sync the player queue first so currentIndex, the ExoPlayer
+        // playlist and every UI adapter agree on the new order BEFORE any
+        // listener reads positions.
+        PlayerManager.getInstance().replaceQueueInPlace(songs);
+
+        // Notify all listeners (adapters/fragments) that the list has been sorted.
+        // Copy first: a listener may add/remove listeners during dispatch.
+        for (OnSongsSortedListener listener : new ArrayList<>(sortListeners)) {
             listener.onSongsSorted(songs);
         }
     }

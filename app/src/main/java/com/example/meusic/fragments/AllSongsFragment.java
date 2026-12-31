@@ -125,9 +125,14 @@ public class AllSongsFragment extends Fragment implements MusicLibrary.OnSongsSo
         }
     }
     private void setupAdapter(List<Song> songs) {
+        // Always play using the global MusicLibrary list. That way the player queue
+        // IS the same List instance the library sorts in place, so sorting can never
+        // leave the queue (and "next/previous") in a stale order.
+        final List<Song> queue = MusicLibrary.getInstance().getSongs();
+
         adapter = new SongAdapter(songs, (song, position) -> {
             // Tell the global PlayerManager to play the song
-            PlayerManager.getInstance().playSong(song, songs);
+            PlayerManager.getInstance().playSong(song, queue);
         });
 
         recyclerView.setAdapter(adapter);
@@ -147,6 +152,8 @@ public class AllSongsFragment extends Fragment implements MusicLibrary.OnSongsSo
     @Override
     public void onSongsSorted(List<Song> songs) {
         if (adapter != null) {
+            // Keep the fragment's reference pointing at the (re-sorted) global list.
+            songsList = songs;
             adapter.notifyDataSetChanged();
         }
     }

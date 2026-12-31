@@ -161,21 +161,102 @@ public class PlayerManager {
     }
 
     /**
+     * Replaces the queue contents IN PLACE (the List instance itself is kept),
+     * then re-syncs currentIndex and the ExoPlayer media items to match the new
+     * order while keeping the same song playing at the same playback position.
+     *
+     * This is the single source-of-truth update path used when the global song
+     * list is re-sorted: every component that holds a reference to this queue
+     * (MainActivity, adapters bound to MusicLibrary.getSongs(), ...) sees the
+     * new order immediately, and no stale index can survive the reorder.
+     */
+    public void replaceQueueInPlace(List<Song> newOrder) {
+        if (newOrder == null || newOrder.isEmpty())
+            return;
+
+        // Remember what is actually playing right now (prefer ExoPlayer's truth).
+        long playingId = -1;
+        if (player != null) {
+            MediaItem current = player.getCurrentMediaItem();
+            if (current != null && current.mediaId != null) {
+                try {
+                    playingId = Long.parseLong(current.mediaId);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        if (playingId < 0)
+            playingId = getCurrentSongId();
+
+        final long songId = playingId;
+
+        // Swap contents without swapping the List reference. If the caller passed
+        // a copy, assign it first so queue and the caller's list stay in sync.
+        if (queue == null) {
+            queue = newOrder;
+        } else if (queue != newOrder) {
+            queue.clear();
+            queue.addAll(newOrder);
+        }
+
+        int newIndex = indexOfSong(songId);
+        if (newIndex < 0) {
+            // The previously playing song is gone from the new list; keep index sane.
+            if (currentIndex >= queue.size())
+                currentIndex = queue.size() - 1;
+            return;
+        }
+        currentIndex = newIndex;
+
+        if (player == null)
+            return;
+
+        if (player.getPlaybackState() == Player.STATE_IDLE) {
+            // Not prepared; just remember the index, nothing to re-sync.
+            return;
+        }
+
+        // Rebuild ExoPlayer's playlist in the new order and seek to the same
+        // song/position so playback never skips or restarts.
+        List<MediaItem> items = new ArrayList<>();
+        for (Song s : queue)
+            items.add(createMediaItem(s));
+
+        long position = player.getCurrentPosition();
+        boolean wasPlaying = player.isPlaying();
+        player.setMediaItems(items, newIndex, position);
+        applyPlaybackMode();
+        player.prepare();
+        if (wasPlaying)
+            player.play();
+    }
+
+    /**
+     * Position of the song with the given id inside the current queue,
+     * or -1 when not found / no queue.
+     */
+    public int indexOfSong(long songId) {
+        if (queue == null || songId < 0)
+            return -1;
+        for (int i = 0; i < queue.size(); i++) {
+            if (queue.get(i).getId() == songId)
+                return i;
+        }
+        return -1;
+    }
+
+    /**
      * Moves currentIndex to the position of the song with the given id in the
      * current queue. Used when the queue's order changes (e.g. after sorting) so
      * that "next/previous" and getCurrentSong() keep referring to the right songs.
      */
     public void setCurrentIndexById(long songId) {
-        if (queue == null || songId < 0)
+        int index = indexOfSong(songId);
+        if (index < 0)
             return;
-        for (int i = 0; i < queue.size(); i++) {
-            if (queue.get(i).getId() == songId) {
-                currentIndex = i;
-                if (player != null && player.getCurrentMediaItemIndex() != i)
-                    player.seekTo(i, player.getCurrentPosition());
-                return;
-            }
-        }
+        currentIndex = index;
+        if (player != null && player.getCurrentMediaItemIndex() != index)
+            player.seekTo(index, player.getCurrentPosition());
     }
 
     public void addListener(PlayerStateListener listener) {
