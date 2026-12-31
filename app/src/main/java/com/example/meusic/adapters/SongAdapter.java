@@ -46,18 +46,26 @@ public class SongAdapter extends RecyclerView.Adapter<SongAdapter.SongViewHolder
 
     @Override
     public void onSongsSorted(List<Song> songs) {
-        songList = playerManager.getQueue();
-        int newPosition = findSongPosition();
-
-        if (previousPlayingPosition != RecyclerView.NO_POSITION) {
-            notifyItemChanged(previousPlayingPosition, "PLAYING_STATE");
+        // The library re-sorted its list in place. Keep using that same list so the
+        // adapter and MusicLibrary never go out of sync (previously we pointed at the
+        // player queue here, which made stale positions keep the "playing" highlight).
+        if (songs != null) {
+            songList = songs;
         }
 
-        if (newPosition != RecyclerView.NO_POSITION) {
-            notifyItemChanged(newPosition, "PLAYING_STATE");
+        // The ExoPlayer queue was built from this same list, so its item order is now
+        // stale. Re-sync it and move currentIndex to the new position of the song that
+        // is actually playing (otherwise "next/previous" would play the wrong songs).
+        if (playerManager.getQueue() == songList) {
+            playerManager.setCurrentIndexById(playerManager.getCurrentSongId());
         }
 
-        previousPlayingPosition = newPosition;
+        // Positions changed for (almost) every row, so a full rebind is required.
+        // notifyItemChanged on the old/new positions alone left the highlight stuck on
+        // the old position until the user tapped the row again.
+        notifyDataSetChanged();
+
+        previousPlayingPosition = findSongPosition();
     }
 
     public interface OnSongClickListener {

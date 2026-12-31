@@ -160,6 +160,24 @@ public class PlayerManager {
         queue = currentQueue;
     }
 
+    /**
+     * Moves currentIndex to the position of the song with the given id in the
+     * current queue. Used when the queue's order changes (e.g. after sorting) so
+     * that "next/previous" and getCurrentSong() keep referring to the right songs.
+     */
+    public void setCurrentIndexById(long songId) {
+        if (queue == null || songId < 0)
+            return;
+        for (int i = 0; i < queue.size(); i++) {
+            if (queue.get(i).getId() == songId) {
+                currentIndex = i;
+                if (player != null && player.getCurrentMediaItemIndex() != i)
+                    player.seekTo(i, player.getCurrentPosition());
+                return;
+            }
+        }
+    }
+
     public void addListener(PlayerStateListener listener) {
         if (!listeners.contains(listener))
             listeners.add(listener);
